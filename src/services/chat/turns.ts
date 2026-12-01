@@ -13,8 +13,13 @@ export type ConversationTurn = {
   fileCount: number
 }
 
-/** 顶部标记线：顶部导航栏 60px 加缓冲，锚点越过这条线即认为进入当前轮次。 */
-const TOP_MARKER = 96
+/**
+ * 顶部标记线：锚点顶端到滚动容器顶部的距离不超过它，即认为进入了当前轮次。
+ * 原点是滚动容器顶部（容器本身已在页面 header 下方），与顶部导航栏高度无关。
+ * 取 104 而不是跳转落点 96：scrollTo 会把 scrollTop 取整，分数布局下实际落点可能是 96.x，
+ * 标记线略大于落点才能稳定选中刚跳转的轮次。
+ */
+const TOP_MARKER = 104
 
 /** 距底部不超过 1px 视为已经滚到底，避开亚像素误差导致的判断抖动。 */
 const BOTTOM_THRESHOLD = 1

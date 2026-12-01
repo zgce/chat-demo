@@ -33,7 +33,7 @@ import styles from './MessageList.module.css'
 
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
 const STICKY_THRESHOLD = 40
-/** 跳转后锚点与滚动容器顶部之间的留白，避开顶部导航栏 */
+/** 跳转后锚点与滚动容器顶部之间的留白；顶部 header 在容器之外，不参与该偏移。 */
 const TURN_SCROLL_OFFSET = 96
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 
