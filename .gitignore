@@ -9,3 +9,6 @@ build/
 .env.*
 !.env.example
 tmp/
+
+# 本地代理工作区（SDD 台账等）
+.superpowers/
