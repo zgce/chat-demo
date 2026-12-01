@@ -176,11 +176,13 @@ export const MessageList = ({
     })
   }, [])
 
-  // 切换会话、内容不足一屏时没有 scroll 事件，activeTurnId 可能滞留在旧渲染；
-  // 渲染期兜底到仍然有效的轮次，否则取最后一轮。
-  const activeTurn = turns.some((turn) => turn.id === activeTurnId)
-    ? activeTurnId
-    : (turns.at(-1)?.id ?? null)
+  // 跟随底部（sticky）时当前轮就是最后一轮：内容不足一屏、新消息到达都不会触发 scroll 事件，
+  // 只能在此兜底；不跟随时沿用滚动算出的轮次，失效时退回最后一轮。
+  const activeTurn = stickyRef.current
+    ? (turns.at(-1)?.id ?? null)
+    : turns.some((turn) => turn.id === activeTurnId)
+      ? activeTurnId
+      : (turns.at(-1)?.id ?? null)
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
