@@ -6,10 +6,12 @@ import {
   type MessageVersions,
 } from '../../services/chat/branches.js'
 import { selectMessageVersion } from '../../services/chat/store.js'
+import { buildTurns, findActiveTurnId } from '../../services/chat/turns.js'
 import type { Session } from '../../services/chat/types.js'
-import { closeSearchPanel } from '../search/searchPanelState.js'
+import { closeSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import { ScrollToBottomContext } from './scrollContext.js'
+import { TurnNav } from './TurnNav.js'
 import { UserMessage } from './UserMessage.js'
 import type { Message } from '../../services/chat/types.js'
 
@@ -31,6 +33,8 @@ import styles from './MessageList.module.css'
 
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
 const STICKY_THRESHOLD = 40
+/** 跳转后锚点与滚动容器顶部之间的留白，避开顶部导航栏 */
+const TURN_SCROLL_OFFSET = 96
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 
 export const MessageList = ({
@@ -43,12 +47,18 @@ export const MessageList = ({
   footer: React.ReactNode
 }) => {
   const isMobile = useIsMobile()
+  // 右侧搜索结果面板与轮次导航占用同一条右侧边，面板打开时导航让位。
+  const searchOpen = useSearchPanel((state) => state.entry !== null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const stickyRef = useRef(true)
   const scrollTopRef = useRef(0)
   const restoreScrollRef = useRef<{ messageId: string; top: number } | null>(null)
   const messages = getVisibleMessages(session)
+  const turns = useMemo(() => buildTurns(messages), [messages])
+  const turnsRef = useRef(turns)
+  turnsRef.current = turns
+  const [activeTurnId, setActiveTurnId] = useState<string | null>(null)
   const [previousVersions, setPreviousVersions] = useState(() =>
     buildMessageVersions(session, new Map())
   )
@@ -133,11 +143,38 @@ export const MessageList = ({
       } else if (el.scrollTop < scrollTopRef.current) {
         stickyRef.current = false
       }
+      // 锚点每次重新收集：回答长短变化会移动锚点，消息也可能新增。
+      const anchors = contentRef.current?.querySelectorAll<HTMLElement>('[data-turn-anchor]')
+      setActiveTurnId(findActiveTurnId(el, anchors ? [...anchors] : []))
       scrollTopRef.current = el.scrollTop
     }
+    // 挂载、切换会话与断点变化时先同步一次高亮；首帧容器可能还没有尺寸，需等布局完成后再算。
+    const initialAnchors = contentRef.current?.querySelectorAll<HTMLElement>('[data-turn-anchor]')
+    setActiveTurnId(findActiveTurnId(el, initialAnchors ? [...initialAnchors] : []))
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
   }, [isMobile, scrollToBottom])
+
+  // 平滑滚动到某一轮：滚动过程中由 scroll 事件继续更新 sticky 与高亮。
+  const jumpToTurn = useCallback((turnId: string) => {
+    const scroll = scrollRef.current
+    const content = contentRef.current
+    if (!scroll || !content) {
+      return
+    }
+    const anchor = content.querySelector<HTMLElement>(`[data-turn-anchor="${CSS.escape(turnId)}"]`)
+    if (!anchor) {
+      return
+    }
+    // 跳到最后一轮时恢复「跟随底部」，跳历史轮次则停止跟随
+    stickyRef.current = turnId === turnsRef.current.at(-1)?.id
+    setActiveTurnId(turnId)
+    const delta = anchor.getBoundingClientRect().top - scroll.getBoundingClientRect().top
+    scroll.scrollTo({
+      top: Math.max(0, scroll.scrollTop + delta - TURN_SCROLL_OFFSET),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
+  }, [])
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
@@ -175,6 +212,9 @@ export const MessageList = ({
           </div>
         </div>
         {footer}
+        {!isMobile && !searchOpen ? (
+          <TurnNav turns={turns} activeId={activeTurnId} onJump={jumpToTurn} />
+        ) : null}
       </div>
     </ScrollToBottomContext.Provider>
   )
