@@ -148,7 +148,7 @@ export const MessageList = ({
       setActiveTurnId(findActiveTurnId(el, anchors ? [...anchors] : []))
       scrollTopRef.current = el.scrollTop
     }
-    // 挂载、切换会话与断点变化时先同步一次高亮；首帧容器可能还没有尺寸，需等布局完成后再算。
+    // 挂载与断点切换时先同步一次高亮；会话切换由渲染期兜底负责。首帧容器可能还没有尺寸，需等布局完成后再算。
     const initialAnchors = contentRef.current?.querySelectorAll<HTMLElement>('[data-turn-anchor]')
     setActiveTurnId(findActiveTurnId(el, initialAnchors ? [...initialAnchors] : []))
     el.addEventListener('scroll', onScroll, { passive: true })
@@ -175,6 +175,12 @@ export const MessageList = ({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     })
   }, [])
+
+  // 切换会话、内容不足一屏时没有 scroll 事件，activeTurnId 可能滞留在旧渲染；
+  // 渲染期兜底到仍然有效的轮次，否则取最后一轮。
+  const activeTurn = turns.some((turn) => turn.id === activeTurnId)
+    ? activeTurnId
+    : (turns.at(-1)?.id ?? null)
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
@@ -213,7 +219,7 @@ export const MessageList = ({
         </div>
         {footer}
         {!isMobile && !searchOpen ? (
-          <TurnNav turns={turns} activeId={activeTurnId} onJump={jumpToTurn} />
+          <TurnNav turns={turns} activeId={activeTurn} onJump={jumpToTurn} />
         ) : null}
       </div>
     </ScrollToBottomContext.Provider>
