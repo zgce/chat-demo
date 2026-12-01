@@ -1,0 +1,101 @@
+.nav {
+  position: fixed;
+  top: 50%;
+  right: 16px;
+  z-index: 500;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 24px;
+  max-height: min(60vh, 480px);
+  padding: 6px;
+  border-radius: 12px;
+  transform: translateY(-50%);
+  overflow: hidden;
+  transition: width var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.nav:hover,
+.nav:focus-within {
+  width: 260px;
+  overflow-y: auto;
+  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--dsw-alias-border-l2);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+/* 收起态：宽度 24px - 左右 padding 12px = 12px，刚好只放得下刻度 */
+.nav:not(:hover):not(:focus-within) .entry {
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.nav:not(:hover):not(:focus-within) .text {
+  display: none;
+}
+
+.entry:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.tick {
+  flex: 0 0 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--dsw-alias-border-l3);
+}
+
+.active .text {
+  color: var(--dsw-alias-brand-text);
+}
+
+.active .tick {
+  background: var(--dsw-alias-brand-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav {
+    transition: none;
+  }
+}
+
+@media (hover: none) {
+  .nav {
+    display: none;
+  }
+}

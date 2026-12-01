@@ -169,4 +169,7 @@ export const zh = {
   latestReminderLanguage: '中文',
   settingsLocaleZhCN: '简体中文',
   settingsLocaleEnUS: 'English',
+  turnNavLabel: '会话轮次',
+  turnNavAttachments: '{count} 个附件',
+  turnNavEmpty: '（无文字内容）',
 } as const

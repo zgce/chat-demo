@@ -178,4 +178,7 @@ export const en = {
   latestReminderLanguage: 'English',
   settingsLocaleZhCN: 'Simplified Chinese',
   settingsLocaleEnUS: 'English',
+  turnNavLabel: 'Conversation turns',
+  turnNavAttachments: '{count} attachments',
+  turnNavEmpty: '(no text)',
 } satisfies Record<keyof typeof zh, string>
