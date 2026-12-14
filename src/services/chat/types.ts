@@ -73,6 +73,21 @@ export type ReplyBlock = ThinkingPart | TextPart | ServerToolBlock
  */
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 
+/**
+ * 一次回答请求的计时。续写会把新请求追加到同一条回答上，requests 记录累计请求次数；
+ * firstTokenAt 只在收到第一个正文或思考增量时记录，用于计算不含排队与工具等待的生成速度。
+ */
+export type RequestTiming = {
+  /** 最近一次请求发出的时间 */
+  requestedAt: number
+  /** 第一个 text_delta / thinking_delta 到达的时间；没有正文时缺省 */
+  firstTokenAt?: number
+  /** 最近一次请求结束（完成、停止或出错）的时间 */
+  finishedAt: number
+  /** 这条回答累计包含的请求次数，续写后大于 1；旧记录缺省按 1 处理 */
+  requests: number
+}
+
 export type AssistantMessage = MessageBranch & {
   id: string
   role: 'assistant'
@@ -94,6 +109,8 @@ export type AssistantMessage = MessageBranch & {
   stopDetails?: StopDetails
   /** 最近一次请求的用量，续写后更新 */
   usage?: MessageUsage
+  /** 最近一次请求的计时，用于展示生成速度；旧记录与导入数据没有 */
+  timing?: RequestTiming
   error?: {
     /** upload：发送前补传附件失败，请求没有发出 */
     kind: ApiErrorKind | 'upload'

@@ -34,6 +34,7 @@ import {
   type AssistantMessage,
   type FileAttachment,
   type Message,
+  type ReplyStatus,
   type Session,
   type SessionSummary,
   type UserMessage,
@@ -999,6 +1000,22 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   }
   streamFlushes.set(sessionId, flush)
 
+  /** 续写会在原回答上追加请求，requests 累计这条回答发出的请求次数 */
+  const requests = (initial.timing?.requests ?? 0) + 1
+  let requestedAt: number | undefined
+  let firstTokenAt: number | undefined
+  /** 统一收尾并写入本轮计时；附件补传失败时请求没有发出，保留原计时 */
+  const settle = (
+    status: Extract<ReplyStatus, 'done' | 'stopped' | 'error'>,
+    error?: AssistantMessage['error']
+  ): AssistantMessage => {
+    const now = Date.now()
+    const next = settleReply(reply, status, now, error)
+    return requestedAt === undefined
+      ? next
+      : { ...next, timing: { requestedAt, firstTokenAt, finishedAt: now, requests } }
+  }
+
   try {
     for (let attempt = 0; ; attempt += 1) {
       /** 附件补齐前出错属于上传失败，请求还没有发出 */
@@ -1021,6 +1038,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           initial.thinking ?? false,
           latestReminder
         )
+        requestedAt = Date.now()
+        firstTokenAt = undefined
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
@@ -1036,6 +1055,14 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         )
         const blockIndexes = new Map<number, number>()
         for await (const event of events) {
+          const now = Date.now()
+          if (
+            firstTokenAt === undefined &&
+            event.type === 'content_block_delta' &&
+            (event.delta.type === 'text_delta' || event.delta.type === 'thinking_delta')
+          ) {
+            firstTokenAt = now
+          }
           receivedContent ||= event.type === 'content_block_start'
           if (
             event.type === 'message_delta' &&
@@ -1049,22 +1076,22 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
             titleRequests.delete(controller)
           }
-          reply = applyEvent(reply, event, Date.now(), blockIndexes)
+          reply = applyEvent(reply, event, now, blockIndexes)
           if (document.visibilityState === 'hidden') {
             flush()
           } else {
             frame ||= requestAnimationFrame(flush)
           }
         }
-        reply = settleReply(reply, 'done', Date.now())
+        reply = settle('done')
         break
       } catch (error) {
         if (controller.signal.aborted) {
-          reply = settleReply(reply, 'stopped', Date.now())
+          reply = settle('stopped')
           break
         }
         if (preparing) {
-          reply = settleReply(reply, 'error', Date.now(), {
+          reply = settle('error', {
             kind: 'upload',
             message: '',
             localMessage: describeUploadError(error),
@@ -1080,23 +1107,23 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         ) {
           await waitForRetry(attempt, controller.signal)
           if (controller.signal.aborted) {
-            reply = settleReply(reply, 'stopped', Date.now())
+            reply = settle('stopped')
             break
           }
           continue
         }
         if (error instanceof ApiError && error.kind === 'interrupted' && reply.stopReason) {
           // 已收到 message_delta 的结束原因，只是缺了结尾的 message_stop
-          reply = settleReply(reply, 'done', Date.now())
+          reply = settle('done')
         } else if (error instanceof ApiError) {
-          reply = settleReply(reply, 'error', Date.now(), {
+          reply = settle('error', {
             kind: error.kind,
             message: error.message,
             status: error.status,
             localMessage: error.localMessage,
           })
         } else {
-          reply = settleReply(reply, 'error', Date.now(), {
+          reply = settle('error', {
             kind: 'protocol',
             message: error instanceof Error ? error.message : String(error),
           })

@@ -1,0 +1,10 @@
+.stats {
+  display: inline-flex;
+  align-items: center;
+  font: var(--dsw-font-xs-13);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-caption);
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
